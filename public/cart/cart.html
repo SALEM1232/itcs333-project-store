@@ -1,1 +1,90 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Cart - Campus Marketplace</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; max-width: 800px; margin: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #f2f2f2; }
+        .total { font-size: 1.2em; font-weight: bold; text-align: right; margin-top: 15px; }
+        .btn { padding: 5px 10px; cursor: pointer; }
+        .btn-danger { background: #dc3545; color: white; border: none; }
+    </style>
+</head>
+<body>
+    <h2>My Shopping Cart</h2>
+    <div id="error-box" style="color: red;"></div>
+    
+    <table id="cart-table">
+        <thead>
+            <tr>
+                <th>Product ID</th>
+                <th>Unit Price</th>
+                <th>Qty</th>
+                <th>Subtotal</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="cart-body">
+        </tbody>
+    </table>
+    <div class="total" id="total-amount">Total: $0.00</div>
+
+    <script>
+        async function loadCart() {
+            const res = await fetch('/api/cart');
+            if (res.status === 401) {
+                window.location.href = '/auth/login.html';
+                return;
+            }
+            if (!res.ok) {
+                document.getElementById('error-box').textContent = 'Error loading cart.';
+                return;
+            }
+            const data = await res.json();
+            
+            const tbody = document.getElementById('cart-body');
+            tbody.innerHTML = '';
+            
+            data.data.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.product_id}</td>
+                    <td>$${item.unit_price.toFixed(2)}</td>
+                    <td>
+                        <input type="number" min="1" value="${item.qty}" onchange="updateQty(${item.id}, this.value)">
+                    </td>
+                    <td>$${item.subtotal.toFixed(2)}</td>
+                    <td>
+                        <button class="btn btn-danger" onclick="deleteItem(${item.id})">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('total-amount').textContent = `Total: $${data.total.toFixed(2)}`;
+        }
+
+        async function updateQty(id, newQty) {
+            if (newQty < 1) return;
+            await fetch(`/api/cart/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ qty: parseInt(newQty) })
+            });
+            loadCart();
+        }
+
+        async function deleteItem(id) {
+            if (!confirm('Are you sure?')) return;
+            await fetch(`/api/cart/${id}`, { method: 'DELETE' });
+            loadCart();
+        }
+
+        loadCart();
+    </script>
+</body>
+</html>
